@@ -40,8 +40,37 @@
       font-size: 16px;
     }
 
+    .tip-buttons {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tip-buttons button {
+      flex: 1;
+      padding: 8px 0;
+      border: 1px solid #2a7ae2;
+      background: white;
+      color: #2a7ae2;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .tip-buttons button.active {
+      background: #2a7ae2;
+      color: white;
+    }
+
+    .error {
+      color: #c62828;
+      margin-top: 12px;
+      min-height: 18px;
+      font-size: 14px;
+    }
+
     .results {
-      margin-top: 20px;
+      margin-top: 8px;
       padding-top: 12px;
       border-top: 1px solid #ddd;
     }
@@ -50,6 +79,18 @@
       display: flex;
       justify-content: space-between;
       margin: 8px 0;
+    }
+
+    #reset {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px;
+      border: none;
+      background: #444;
+      color: white;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -62,44 +103,110 @@
 
     <label for="tip">Tip %</label>
     <input type="number" id="tip" placeholder="e.g. 10" min="0">
+    <div class="tip-buttons">
+      <button type="button" data-tip="5">5%</button>
+      <button type="button" data-tip="10">10%</button>
+      <button type="button" data-tip="15">15%</button>
+      <button type="button" data-tip="20">20%</button>
+    </div>
 
     <label for="people">Number of people</label>
     <input type="number" id="people" placeholder="e.g. 2" min="1" value="1">
+
+    <p class="error" id="error"></p>
 
     <div class="results">
       <p>Tip: <span id="tipAmount">0.00</span></p>
       <p>Total: <span id="total">0.00</span></p>
       <p>Per person: <span id="perPerson">0.00</span></p>
     </div>
+
+    <button type="button" id="reset">Reset</button>
   </div>
 
   <script>
     const billInput = document.getElementById("bill");
     const tipInput = document.getElementById("tip");
     const peopleInput = document.getElementById("people");
+    const tipButtons = document.querySelectorAll(".tip-buttons button");
+    const resetButton = document.getElementById("reset");
 
+    const errorText = document.getElementById("error");
     const tipAmountText = document.getElementById("tipAmount");
     const totalText = document.getElementById("total");
     const perPersonText = document.getElementById("perPerson");
 
-    function calculate() {
-      // Empty fields count as 0 so we never show NaN
-      const bill = Number(billInput.value) || 0;
-      const tipPercent = Number(tipInput.value) || 0;
-      const people = Number(peopleInput.value) || 1;
-
-      const tip = bill * (tipPercent / 100);
-      const total = bill + tip;
-      const perPerson = total / people;
-
+    function showResults(tip, total, perPerson) {
       tipAmountText.textContent = tip.toFixed(2);
       totalText.textContent = total.toFixed(2);
       perPersonText.textContent = perPerson.toFixed(2);
     }
 
+    function calculate() {
+      // Empty bill/tip count as 0, empty people counts as 1
+      const bill = Number(billInput.value) || 0;
+      const tipPercent = Number(tipInput.value) || 0;
+      const people = peopleInput.value === "" ? 1 : Number(peopleInput.value);
+
+      // Validation: show an error and no result instead of NaN
+      if (bill < 0) {
+        errorText.textContent = "Bill amount cannot be negative.";
+        showResults(0, 0, 0);
+        return;
+      }
+      if (tipPercent < 0) {
+        errorText.textContent = "Tip % cannot be negative.";
+        showResults(0, 0, 0);
+        return;
+      }
+      if (!(people > 0)) {
+        errorText.textContent = "Number of people must be at least 1.";
+        showResults(0, 0, 0);
+        return;
+      }
+
+      errorText.textContent = "";
+
+      const tip = bill * (tipPercent / 100);
+      const total = bill + tip;
+      const perPerson = total / people;
+
+      showResults(tip, total, perPerson);
+    }
+
+    // Highlight the button that matches the current tip %, if any
+    function updateTipButtons() {
+      tipButtons.forEach(function (button) {
+        const isActive = button.dataset.tip === tipInput.value;
+        button.classList.toggle("active", isActive);
+      });
+    }
+
+    // Quick tip buttons: set the tip % and recalculate
+    tipButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        tipInput.value = button.dataset.tip;
+        updateTipButtons();
+        calculate();
+      });
+    });
+
+    // Reset: clear all fields, errors and results
+    resetButton.addEventListener("click", function () {
+      billInput.value = "";
+      tipInput.value = "";
+      peopleInput.value = "";
+      errorText.textContent = "";
+      updateTipButtons();
+      showResults(0, 0, 0);
+    });
+
     // Recalculate every time any input changes
     billInput.addEventListener("input", calculate);
-    tipInput.addEventListener("input", calculate);
+    tipInput.addEventListener("input", function () {
+      updateTipButtons();
+      calculate();
+    });
     peopleInput.addEventListener("input", calculate);
   </script>
 </body>
